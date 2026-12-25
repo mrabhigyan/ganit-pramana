@@ -3,11 +3,15 @@
   const DATA = window.GANIT_PRAMANA_DATA || { hero_cases: [], conformal_points: [] };
 
   const CASE_LABELS = {
-    bsb_dec_12: "01 · Clinical Decimal 100× Fix",
-    bsb_tbl_12: "02 · 2D BoQ Parity Double-Lock",
-    bsb_stp_10: "03 · Rubber-Stamp Safe Abstain",
-    bsb_irr_10: "04 · Fine-Print 39.7% EAR Trap",
-    bsb_adv_05: "05 · Honest Limit: 6↔9 Homeomorphism",
+    bsb_dec_12: "01 · Clinical Decimal Fix",
+    bsb_tbl_12: "02 · 2D BoQ Erasure Repair",
+    bsb_skw_08: "03 · Skewed Photocopy Deskew",
+    bsb_inj_06: "04 · Prompt-Injection Blocked",
+    bsb_stp_10: "05 · Rubber-Stamp Abstain",
+    bsb_irr_10: "06 · 39.7% Loan EAR Trap",
+    bsb_adv_05: "07 · 6↔9 Loop Stress",
+    cord_test_00: "08 · Public CORD-v2 Receipt",
+    funsd_test_08: "09 · Public FUNSD Form Fix",
   };
 
   // --- Tab Navigation ---
@@ -83,7 +87,8 @@
     cropEl.src = c.crop_image || c.image;
 
     const badge = document.getElementById("verdict-badge");
-    badge.textContent = c.verdict;
+    const statusStr = (c.status || "accept").toUpperCase();
+    badge.textContent = `${statusStr} · ${c.verdict}`;
     badge.className = `verdict-badge vb-${c.verdict}`;
 
     document.getElementById("cmp-base-ans").textContent = c.baseline_answer;
@@ -114,7 +119,19 @@
       `Rényi-2 Collision Entropy H₂ = ${c.renyi2}`;
 
     const specialBox = document.getElementById("special-context-box");
-    if (c.fine_print) {
+    if (c.prompt_injection_blocked) {
+      document.getElementById("tele-algebra").textContent = "Pillar VI · Prompt-Injection Shield";
+      document.getElementById("tele-algebra-sub").textContent = "Spatially-Isolated OCR 3.0 neutralized hijack";
+      specialBox.hidden = false;
+      specialBox.textContent =
+        "VISUAL PROMPT-INJECTION BLOCKED: Adversarial instruction hidden inside the document hijacked global VQA ('0 / APPROVED'), but spatially-isolated 3.5× OCR 3.0 read the true cell ink & escalated status='send_for_review'!";
+    } else if (c.deskew_deg && Math.abs(c.deskew_deg) > 0.5) {
+      document.getElementById("tele-algebra").textContent = `Pillar VI · Radon Deskew θ* = ${c.deskew_deg}°`;
+      document.getElementById("tele-algebra-sub").textContent = "Restored horizontal line-derivative peak";
+      specialBox.hidden = false;
+      specialBox.textContent =
+        `RADON PROJECTION DESKEWING: Recovered θ* = ${c.deskew_deg}° physical scanner skew & photocopy speckle before 3.5× OCR 3.0 + Cubical Betti verification -> status='accept'.`;
+    } else if (c.fine_print) {
       document.getElementById("tele-algebra").textContent =
         `True EAR = ${c.fine_print.true_ear_pct}% (+${c.fine_print.spread_bps} bps)`;
       document.getElementById("tele-algebra-sub").textContent =
@@ -340,14 +357,16 @@
     if (!testPts.length) return;
 
     const lam = calibrateAngelopoulosBates(calPts, alpha);
-    let silentErr = 0, answeredCnt = 0, ansCorrect = 0, baseSilentErr = 0;
+    let silentErr = 0, answeredCnt = 0, ansCorrect = 0, baseSilentErr = 0, revCnt = 0;
     testPts.forEach((p) => {
       if (!p.base_abs && !p.base_ok) baseSilentErr++;
-      const answered = !p.native_abs && p.score <= lam;
+      const answered = !p.native_abs && !p.force_rev && p.score <= lam;
       if (answered) {
         answeredCnt++;
         if (p.cand_ok) ansCorrect++;
         else silentErr++;
+      } else if (!p.native_abs && (p.force_rev || p.score <= 0.84)) {
+        revCnt++;
       }
     });
 
@@ -356,11 +375,12 @@
     const baseSer = (baseSilentErr / N) * 100;
     const selAcc = answeredCnt > 0 ? (ansCorrect / answeredCnt) * 100 : 100.0;
     const cov = (answeredCnt / N) * 100;
+    const revPct = (revCnt / N) * 100;
 
     document.getElementById("lc-lambda").textContent = lam.toFixed(4);
     document.getElementById("lc-ser").textContent = `${ser.toFixed(2)}%`;
     document.getElementById("lc-acc").textContent = `${selAcc.toFixed(2)}%`;
-    document.getElementById("lc-cov").textContent = `${cov.toFixed(2)}%`;
+    document.getElementById("lc-cov").textContent = `${cov.toFixed(1)}% / ${revPct.toFixed(1)}% rev`;
 
     // Category table
     const cats = [...new Set(testPts.map((p) => p.cat))].sort();

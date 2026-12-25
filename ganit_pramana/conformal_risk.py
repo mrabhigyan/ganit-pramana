@@ -65,6 +65,9 @@ class SelectiveBenchmarkMetrics:
     self_correction_gains: int
     aurc: float
     ece: float
+    accepted_share: float = 0.0
+    human_review_share: float = 0.0
+    explicit_abstain_share: float = 0.0
 
 
 def calibrate_conformal_risk_threshold(
@@ -141,6 +144,8 @@ def compute_selective_metrics(
     repaired_correct: Sequence[bool],
     base_abstained: Sequence[bool],
     lambda_threshold: float,
+    review_upper_lambda: float = 0.84,
+    force_review_mask: Sequence[bool] | None = None,
 ) -> SelectiveBenchmarkMetrics:
     """
     Evaluates raw baseline vs GanitPramana conformal selective prediction:
@@ -162,10 +167,20 @@ def compute_selective_metrics(
     raw_acc = float(np.mean(b_corr & (~b_abs)))
     raw_ser = float(np.mean((~b_corr) & (~b_abs)))
 
-    answered = (s <= lambda_threshold) & (~r_abs)
+    forced_rev = (
+        np.asarray(force_review_mask, dtype=bool)
+        if force_review_mask is not None
+        else np.zeros(N, dtype=bool)
+    )
+    answered = (s <= lambda_threshold) & (~r_abs) & (~forced_rev)
+    sent_to_person = (~answered) & (~r_abs) & ((s <= review_upper_lambda) | forced_rev)
+    explicit_abs = (~answered) & (~sent_to_person)
+
     verified_silent_errs = answered & (~r_corr)
     verified_ser = float(np.mean(verified_silent_errs))
     cov = float(np.mean(answered))
+    rev_share = float(np.mean(sent_to_person))
+    abs_share = float(np.mean(explicit_abs))
     sel_acc = float(np.sum(answered & r_corr) / max(1, np.sum(answered)))
     self_gains = int(np.sum(r_corr & (~b_corr) & answered))
 
@@ -201,4 +216,7 @@ def compute_selective_metrics(
         self_correction_gains=self_gains,
         aurc=aurc,
         ece=float(ece),
+        accepted_share=cov,
+        human_review_share=rev_share,
+        explicit_abstain_share=abs_share,
     )

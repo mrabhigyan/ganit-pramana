@@ -182,7 +182,10 @@ def api_verify(req: VerifyDocumentRequest) -> dict[str, Any]:
         crop_url = _pil_to_data_url(img.crop(v.crop_bbox)) if v.crop_bbox else None
         return {
             "mode": "live_patram15",
+            "status": v.status,
             "verdict": v.verdict,
+            "deskew_angle_deg": v.deskew_angle_deg,
+            "prompt_injection_blocked": v.prompt_injection_blocked,
             "baseline_answer": v.baseline_answer,
             "final_answer": v.final_answer,
             "risk_score": round(v.composite_risk_score, 4),
@@ -214,10 +217,16 @@ def api_verify(req: VerifyDocumentRequest) -> dict[str, Any]:
         "obs_b1": sig.beta_1,
         "euler": sig.euler_characteristic,
     }
+    status = "accept"
     if candidate_value.strip():
         ink_chk = verify_ink_topology_and_transport(target_region, candidate_value.strip())
         risk = round(float(ink_chk.composite_anomaly_score), 4)
-        verdict = "SAFE_ABSTAIN" if risk > lam else "VERIFIED"
+        if risk > 0.84:
+            status, verdict = "abstain", "SAFE_ABSTAIN"
+        elif risk > lam:
+            status, verdict = "send_for_review", "REVIEW_FLAGGED"
+        else:
+            status, verdict = "accept", "VERIFIED"
         steps.append(f"[Counterfactual Ink Transport] {ink_chk.explanation}")
         ink_payload.update({
             "ref_b0": ink_chk.rendered_sig.beta_0,
@@ -228,6 +237,7 @@ def api_verify(req: VerifyDocumentRequest) -> dict[str, Any]:
 
     return {
         "mode": "cpu_topological_inspector",
+        "status": status,
         "verdict": verdict,
         "baseline_answer": candidate_value.strip() or "(Supply candidate or set PATRAM_BACKEND=hf)",
         "final_answer": "ABSTAIN (Conformal Gate)" if verdict == "SAFE_ABSTAIN" else (candidate_value.strip() or f"beta_0={sig.beta_0}, beta_1={sig.beta_1}"),

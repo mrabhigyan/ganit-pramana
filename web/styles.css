@@ -390,8 +390,8 @@ h1 {
 
 .vb-SELF_CORRECTED { background: rgba(34, 211, 238, 0.16); color: var(--cyan); border: 1px solid var(--cyan); }
 .vb-VERIFIED { background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid #34d399; }
-.vb-SAFE_ABSTAIN { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid #fbbf24; }
-.vb-CONTRADICTION_PROVEN { background: rgba(244, 63, 94, 0.18); color: #fb7185; border: 1px solid #fb7185; }
+.vb-SAFE_ABSTAIN, .vb-REVIEW_FLAGGED { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid #fbbf24; }
+.vb-CONTRADICTION_PROVEN, .vb-PROMPT_INJECTION_BLOCKED { background: rgba(244, 63, 94, 0.18); color: #fb7185; border: 1px solid #fb7185; }
 
 .compare-row {
   display: grid;

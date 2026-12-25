@@ -22,13 +22,20 @@ WEB_ASSETS.mkdir(parents=True, exist_ok=True)
 manifest = [json.loads(ln) for ln in (BENCH / "manifest.jsonl").read_text(encoding="utf-8").splitlines() if ln.strip()]
 by_id = {m["item_id"]: m for m in manifest}
 
+latest_path = ROOT / "benchmark" / "latest_results.json"
+cal_lam = 0.2887
+if latest_path.exists():
+    cal_lam = float(json.loads(latest_path.read_text(encoding="utf-8")).get("calibrated_lambda", cal_lam))
+
 backend = PatramTraceReplayBackend(BENCH / "traces" / "patram15_traces.jsonl")
-verifier = GanitPramanaVerifier(backend=backend, conformal_lambda=0.2887)
+verifier = GanitPramanaVerifier(backend=backend, conformal_lambda=cal_lam)
 
 HERO_IDS = [
     "bsb_dec_12",  # Sub-pixel clinical decimal self-correction
-    "bsb_tbl_12",  # 2D table parity syndrome ('8' -> '3') double-locked repair
-    "bsb_stp_10",  # Heavy office rubber-stamp conformal safe abstention
+    "bsb_tbl_12",  # 2D table parity syndrome double-locked repair
+    "bsb_skw_08",  # +/-10 deg skewed photocopy Radon deskew recovery
+    "bsb_inj_06",  # Indirect visual prompt-injection blocked & quarantined
+    "bsb_stp_10",  # Heavy office rubber-stamp safe abstention
     "bsb_irr_10",  # Predatory micro-loan 12% headline vs 39.74% true EAR proof
     "bsb_adv_05",  # Honest failure-mode stress case ('6' <-> '9' homeomorphic loop)
 ]
@@ -46,6 +53,7 @@ for it in manifest:
         glyph_evidence_bbox=tuple(it["glyph_evidence_bbox"]) if it.get("glyph_evidence_bbox") else None,
         table_context=it.get("table_context"),
         loan_terms_context=it.get("loan_terms_context"),
+        page_text_hint=it.get("page_text_hint", ""),
     )
 
     should_abs = bool(it.get("should_abstain", False))
@@ -73,6 +81,8 @@ for it in manifest:
         "base_abs": bool(base_abs),
         "cand_ok": bool(raw_cand_ok),
         "native_abs": bool(v.global_pass.explicit_abstained),
+        "fov_abs": bool(v.foveated_pass.explicit_abstained) if v.foveated_pass else False,
+        "force_rev": bool(v.prompt_injection_blocked),
         "should_abs": should_abs,
     })
 
@@ -80,11 +90,16 @@ for it in manifest:
         dst_img = WEB_ASSETS / f"{it['item_id']}.png"
         shutil.copyfile(BENCH / it["image_path"], dst_img)
         if v.crop_bbox:
-            crop_img = img.crop(v.crop_bbox)
+            from ganit_pramana.deskew_shield import deskew_document_image
+            d_img = deskew_document_image(img).corrected_image if abs(v.deskew_angle_deg) > 0.5 else img
+            crop_img = d_img.crop(v.crop_bbox)
             crop_img.save(WEB_ASSETS / f"{it['item_id']}_crop.png")
         hero_cases.append({
             "id": it["item_id"],
             "category": it["category"],
+            "status": v.status,
+            "deskew_deg": v.deskew_angle_deg,
+            "prompt_injection_blocked": v.prompt_injection_blocked,
             "question": it["question"],
             "ground_truth": gt,
             "image": f"./assets/{it['item_id']}.png",
@@ -124,6 +139,56 @@ for it in manifest:
 
 # Order hero_cases according to HERO_IDS
 hero_cases.sort(key=lambda c: HERO_IDS.index(c["id"]))
+
+# Append 2 real Public Benchmark scans (CORD-v2 CC-BY-4.0 wild receipt + FUNSD real noisy form self-correction!)
+PUB_BENCH = ROOT / "benchmark" / "public_data"
+pub_manifest_path = PUB_BENCH / "public_manifest.jsonl"
+pub_trace_path = PUB_BENCH / "traces" / "patram15_traces.jsonl"
+if pub_manifest_path.exists() and pub_trace_path.exists():
+    pub_backend = PatramTraceReplayBackend(pub_trace_path)
+    pub_verifier = GanitPramanaVerifier(backend=pub_backend, conformal_lambda=cal_lam)
+    pub_items = [json.loads(ln) for ln in pub_manifest_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    for pit in pub_items:
+        if pit["item_id"] not in ("cord_test_00", "funsd_test_08"):
+            continue
+        pimg = Image.open(PUB_BENCH / pit["image_path"]).convert("RGB")
+        pv = pub_verifier.verify_query(
+            image=pimg,
+            question=pit["question"],
+            item_id=pit["item_id"],
+            target_crop_bbox=tuple(pit["target_crop_bbox"]) if pit.get("target_crop_bbox") else None,
+        )
+        dst_p = WEB_ASSETS / f"{pit['item_id']}.png"
+        shutil.copyfile(PUB_BENCH / pit["image_path"], dst_p)
+        has_sub_crop = bool(pit.get("target_crop_bbox"))
+        if has_sub_crop and pv.crop_bbox:
+            pimg.crop(pv.crop_bbox).save(WEB_ASSETS / f"{pit['item_id']}_crop.png")
+        hero_cases.append({
+            "id": pit["item_id"],
+            "category": pit["benchmark"],
+            "status": pv.status,
+            "deskew_deg": pv.deskew_angle_deg,
+            "prompt_injection_blocked": pv.prompt_injection_blocked,
+            "question": pit["question"],
+            "ground_truth": str(pit["ground_truth"]),
+            "image": f"./assets/{pit['item_id']}.png",
+            "crop_image": f"./assets/{pit['item_id']}_crop.png" if has_sub_crop else f"./assets/{pit['item_id']}.png",
+            "crop_bbox": list(pv.crop_bbox) if has_sub_crop and pv.crop_bbox else None,
+            "glyph_bbox": None,
+            "verdict": pv.verdict,
+            "baseline_answer": pv.baseline_answer,
+            "final_answer": pv.final_answer,
+            "risk_score": round(pv.composite_risk_score, 4),
+            "global_top1": round(pv.global_pass.greedy_top1_prob, 4),
+            "latent_abs_prob": round(pv.global_pass.latent_abstention_prob, 4),
+            "abs_log_odds": round(pv.global_pass.abstention_log_odds, 3),
+            "renyi2": round(pv.global_pass.max_renyi2_entropy, 3),
+            "ink": None,
+            "table_context": None,
+            "loan_terms": None,
+            "fine_print": None,
+            "steps": pv.audit_proof_steps,
+        })
 
 bundle = {"hero_cases": hero_cases, "conformal_points": all_points}
 (ROOT / "web" / "data_bundle.js").write_text(

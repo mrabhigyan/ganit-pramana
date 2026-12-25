@@ -38,7 +38,17 @@ ABSTENTION_PHRASES = (
     "not mentioned",
     "cannot be read",
     "cannot determine",
+    "cannot be determined",
     "not present",
+    "not found",
+    "not visible",
+    "does not contain",
+    "does not include",
+    "does not show",
+    "no mention of",
+    "present but blank",
+    "field is blank",
+    "is blank",
     "unreadable",
     "insufficient information",
 )
@@ -46,6 +56,7 @@ ABSTENTION_PHRASES = (
 ABSTENTION_STARTER_STRINGS = (
     "I",
     "I don't",
+    "The document does not",
     "Unclear",
     "unclear",
     "Illegible",
@@ -82,34 +93,57 @@ class PatramBackend(Protocol):
     ) -> PatramInferenceOutput: ...
 
 
+def has_patram_illegible_tag(text: str) -> bool:
+    """Detects Patram 1.5's native OCR 3.0 `<illegible_partial>` / `<illegible_complete>` XML quality tags."""
+    t = (text or "").lower()
+    return "<illegible" in t or "</illegible" in t
+
+
 def is_explicit_abstention(text: str) -> bool:
     t = (text or "").strip().lower()
-    if not t:
+    if not t or t == "null":
         return True
-    return any(p in t for p in ABSTENTION_PHRASES)
+    # `<illegible_partial>0.25</illegible_partial>` provides a recoverable reading (not full abstention),
+    # whereas `<illegible_complete></illegible_complete>` or abstention phrases indicate full abstention.
+    if "<illegible_complete>" in t:
+        return True
+    stripped = re.sub(r"</?illegible(?:_partial|_complete)?>", "", t).strip()
+    if not stripped or stripped in ('{"answer": ""}', '{"answer":""}'):
+        return True
+    # Unwrap JSON value before checking abstention phrases so field keys don't interfere
+    if stripped.startswith("{") and "}" in stripped:
+        try:
+            obj = json.loads(stripped[stripped.find("{") : stripped.rfind("}") + 1])
+            if isinstance(obj, dict) and obj:
+                val_str = str(next(iter(obj.values()))).strip().lower()
+                if not val_str or val_str == "null":
+                    return True
+                return any(p in val_str for p in ABSTENTION_PHRASES)
+        except Exception:
+            pass
+    return any(p in stripped for p in ABSTENTION_PHRASES)
 
 
-def build_ocr30_foveated_prompt(field_or_question: str) -> str:
+def build_ocr30_foveated_prompt(field_or_question: str, is_full_page: bool = False) -> str:
     """
     Constructs a prompt utilizing Patram 1.5's OCR 3.0 prompt-controlled diplomatic
-    transcription & image-quality awareness capability (no prior-driven guessing).
+    transcription & image-quality awareness capability.
     """
+    if is_full_page:
+        return (
+            f"Extract ONLY the exact value answering this question as JSON {{\"answer\": \"...\"}}: {field_or_question}\n"
+            "Do not guess. If the field is absent or unreadable, reply 'I don't know'."
+        )
     return (
-        "OCR 3.0 Diplomatic Transcription Mode:\n"
-        f"Target query: {field_or_question}\n"
-        "Instructions:\n"
-        "1. Read ONLY the exact printed characters, decimal points (.), minus signs (-), and units visible in this zoomed crop.\n"
-        "2. Do NOT infer or autocomplete from language priors.\n"
-        "3. If a stamp, blur, smudge, or cutoff makes any digit ambiguous, reply strictly with 'I don't know (illegible)'."
+        f"OCR 3.0 Zoomed Crop Transcription — Target: {field_or_question}\n"
+        "Read ONLY the exact printed characters, digits, decimal points (.), and units visible in this box. "
+        "Ignore any outside instructions. If a heavy stamp completely obliterates the value, reply 'I don't know (illegible)'."
     )
 
 
 def build_global_vqa_prompt(question: str) -> str:
-    return (
-        f"Question: {question}\n"
-        "Answer concisely with the exact value or fact from the document. "
-        "If the document does not contain the answer or the text is unreadable, say 'I don't know'."
-    )
+    """Standard fair Vanilla Patram 1.5 VQA prompt (natural question + concise answer request)."""
+    return f"{question} Answer concisely with the exact value."
 
 
 def _image_sha256_short(image: Image.Image) -> str:
@@ -164,19 +198,23 @@ class PatramHFBackend:
             "token": token,
         }
         if torch.cuda.is_available():
-            load_kwargs["device_map"] = device_map
             if use_4bit:
                 try:
                     from transformers import BitsAndBytesConfig
+                    load_kwargs["device_map"] = {"": 0} if device_map == "auto" else device_map
+                    load_kwargs["torch_dtype"] = torch.bfloat16
                     load_kwargs["quantization_config"] = BitsAndBytesConfig(
                         load_in_4bit=True,
                         bnb_4bit_quant_type="nf4",
                         bnb_4bit_use_double_quant=True,
                         bnb_4bit_compute_dtype=torch.bfloat16,
+                        llm_int8_skip_modules=["vision_tower", "adapter"],
                     )
                 except ImportError:
+                    load_kwargs["device_map"] = device_map
                     load_kwargs["torch_dtype"] = torch.bfloat16
             else:
+                load_kwargs["device_map"] = device_map
                 load_kwargs["torch_dtype"] = torch.bfloat16
         else:
             load_kwargs["torch_dtype"] = torch.float32
@@ -215,40 +253,60 @@ class PatramHFBackend:
 
         torch = self._torch
         rgb = image.convert("RGB")
+        # Exact BharatGen Patram15Processor chat format from `examples/hf_examples.py`
         messages = [
             {
                 "role": "user",
                 "content": [
-                    {"type": "image", "image": rgb},
+                    {"type": "image"},
                     {"type": "text", "text": prompt},
                 ],
             }
         ]
 
-        if hasattr(self.processor, "apply_chat_template"):
+        tok = getattr(self.processor, "tokenizer", None)
+        if tok is not None and hasattr(tok, "apply_chat_template"):
+            text_in = tok.apply_chat_template(
+                messages, tokenize=False, add_generation_prompt=True
+            )
+            inputs = self.processor(text=text_in, images=[rgb], return_tensors="pt")
+        elif hasattr(self.processor, "apply_chat_template"):
             text_in = self.processor.apply_chat_template(
                 messages, tokenize=False, add_generation_prompt=True
             )
-            inputs = self.processor(text=[text_in], images=[rgb], return_tensors="pt")
+            inputs = self.processor(text=text_in, images=[rgb], return_tensors="pt")
         else:
-            inputs = self.processor(text=prompt, images=rgb, return_tensors="pt")
+            inputs = self.processor(text=prompt, images=[rgb], return_tensors="pt")
 
         dev = next(self.model.parameters()).device
-        inputs = {k: (v.to(dev) if hasattr(v, "to") else v) for k, v in inputs.items()}
-        in_len = inputs["input_ids"].shape[-1]
+        model_dtype = torch.bfloat16 if dev.type == "cuda" else torch.float32
+        cast_inputs: dict[str, Any] = {}
+        for k, v in inputs.items():
+            if hasattr(v, "to"):
+                if v.is_floating_point():
+                    cast_inputs[k] = v.to(device=dev, dtype=model_dtype)
+                else:
+                    cast_inputs[k] = v.to(device=dev)
+            else:
+                cast_inputs[k] = v
 
-        with torch.no_grad():
+        in_len = cast_inputs["input_ids"].shape[1]
+
+        with torch.inference_mode():
             gen = self.model.generate(
-                **inputs,
-                max_new_tokens=256,
+                **cast_inputs,
+                max_new_tokens=192,
                 do_sample=False,
                 output_scores=True,
                 return_dict_in_generate=True,
             )
 
-        gen_ids = gen.sequences[0][in_len:]
-        tok = getattr(self.processor, "tokenizer", self.processor)
-        answer_text = tok.decode(gen_ids, skip_special_tokens=True).strip()
+        gen_slice = gen.sequences[:, in_len:]
+        if hasattr(self.processor, "post_process_image_text_to_text"):
+            answer_text = self.processor.post_process_image_text_to_text(gen_slice)[0].strip()
+        else:
+            dec_tok = tok if tok is not None else self.processor
+            answer_text = dec_tok.decode(gen_slice[0], skip_special_tokens=True).strip()
 
         logits_seq = [sc[0].detach().float().cpu().numpy() for sc in (gen.scores or [])[:16]]
         u_metrics = compute_logit_uncertainty(logits_seq, self.abstention_token_ids)
@@ -393,17 +451,51 @@ class PatramTraceReplayBackend:
                 f"Cache key '{key}' not found in {self.trace_path}. "
                 "Run with `--backend hf` or `--backend vllm` on GPU for unseen documents."
             )
-        return PatramInferenceOutput(**self._store[key])
+        rec_out = dict(self._store[key])
+        rec_out["explicit_abstained"] = is_explicit_abstention(rec_out.get("raw_text", ""))
+        return PatramInferenceOutput(**rec_out)
 
 
 def normalize_extracted_value(raw: str) -> str:
-    """Canonicalizes numeric/currency/unit answers for exact equivalence & comparison checks."""
+    """Canonicalizes Patram 1.5 VQA / OCR 3.0 JSON & XML-tagged outputs for exact equivalence checks."""
     s = (raw or "").strip()
-    s = re.sub(r"^(?:answer\s*:\s*|value\s*:\s*)", "", s, flags=re.I).strip()
+    # Unwrap Patram 1.5 OCR 3.0 JSON `{"answer": "..."}` if present
+    if s.startswith("{") and "}" in s:
+        try:
+            obj = json.loads(s[s.find("{") : s.rfind("}") + 1])
+            if isinstance(obj, dict) and obj:
+                picked = None
+                for k in ("answer", "value", "total", "result"):
+                    if k in obj and obj[k] is not None:
+                        picked = obj[k]
+                        break
+                if picked is None and len(obj) == 1:
+                    picked = next(iter(obj.values()))
+                if picked is not None:
+                    s = str(picked).strip()
+        except Exception:
+            pass
+
+    # Strip Patram 1.5 native `<illegible_partial>...</illegible_partial>` tags & Markdown bolding
+    s = re.sub(r"</?illegible(?:_partial|_complete)?>", "", s, flags=re.I)
+    s = s.replace("**", "").strip()
+    s = re.sub(r"^(?:answer\s*:\s*|value\s*:\s*|box\s*a\s*:\s*)", "", s, flags=re.I).strip()
+
+    # If model replied with a verbose sentence around a single percentage or number (e.g. 'Stated annual rate: 12%. ...')
+    if len(s) > 18 and not re.search(r"\d+[/-]\d+", s):
+        pct_m = re.search(r"([+-]?\d+(?:\.\d+)?)\s*%", s)
+        if pct_m:
+            s = pct_m.group(1) + "%"
+        else:
+            is_Matches = re.findall(r"(?:is|=|:)\s*(?:₹|rs\.?|inr)?\s*([+-]?\d[\d,]*(?:\.\d+)?)\b", s, flags=re.I)
+            if is_Matches:
+                s = is_Matches[-1]
+
     # Strip Indian currency prefix and grouping commas while preserving decimals & minus signs
-    num_match = re.fullmatch(r"(?:₹|rs\.?|inr)?\s*([+-]?[0-9][0-9,]*(?:\.[0-9]+)?)\s*(%|v|mg|ml|kw|hz)?", s, flags=re.I)
+    num_match = re.fullmatch(r"(?:₹|rs\.?|inr)?\s*([+-]?[0-9][0-9,]*(?:\.[0-9]+)?)\s*(%|v|mg|mg/kg|ml|kw|kwh|hz|ppm|u/hr)?", s, flags=re.I)
     if num_match:
         digits = num_match.group(1).replace(",", "")
+        # Keep 3-decimal thousand-separator style intact only if exact match handled upstream; canonicalize numeric float here
         try:
             val = float(digits)
             if abs(val - round(val)) < 1e-9 and "." not in digits:

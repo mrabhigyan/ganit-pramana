@@ -16,8 +16,8 @@
       </div>
     </div>
     <div class="header-badges">
-      <span class="pill pill-model">bharatgenai/Patram1.5-7B · SigLIP-2 + Olmo-3</span>
-      <span class="pill pill-proof">SER: 53.12% &rarr; 1.56% (&le; 3.08% Bound)</span>
+      <span class="pill pill-model">Real bharatgenai/Patram1.5-7B GPU Traces</span>
+      <span class="pill pill-proof">SER: 36.11% &rarr; 0.00% (&le; 1.37% Bound)</span>
       <a class="btn-ghost" href="https://github.com/mrabhigyan/ganit-pramana" target="_blank" rel="noopener">GitHub &amp; Paper &nearr;</a>
     </div>
   </header>
@@ -25,29 +25,29 @@
   <section class="hero-metrics">
     <div class="metric-card">
       <div class="m-label">Held-Out Silent Error Rate</div>
-      <div class="m-val emerald">1.56% <span class="m-delta">vs 53.12% vanilla (34&times; cut)</span></div>
-      <div class="m-foot">Angelopoulos–Bates finite-sample bound &le; 3.08%</div>
+      <div class="m-val emerald">0.00% <span class="m-delta">vs 36.11% vanilla Patram 1.5</span></div>
+      <div class="m-foot">Angelopoulos–Bates finite-sample bound &le; 1.37%</div>
     </div>
     <div class="metric-card">
-      <div class="m-label">Selective Accuracy on Answered</div>
-      <div class="m-val cyan">97.67% <span class="m-delta">vs 41.38% vanilla</span></div>
-      <div class="m-foot">Zero-human-check reliability on BharatSilentBench</div>
+      <div class="m-label">Accepted Accuracy (status=accept)</div>
+      <div class="m-val cyan">100.0% <span class="m-delta">vs 50.94% vanilla (16.7% to human)</span></div>
+      <div class="m-foot">Exact 3-tier triage: accept | send_for_review | abstain</div>
     </div>
     <div class="metric-card">
-      <div class="m-label">Autonomous Self-Corrections</div>
-      <div class="m-val indigo">+18 <span class="m-delta">100% decimal &amp; BoQ parity</span></div>
-      <div class="m-foot">3.5&times; OCR 3.0 + Cubical Betti + 2D Syndrome</div>
+      <div class="m-label">Public CORD-v2 + FUNSD Transfer</div>
+      <div class="m-val indigo">0.00% SER <span class="m-delta">vs 18.75% vanilla (100% Acc)</span></div>
+      <div class="m-foot">Zero-shot conformal transfer (68.8% auto-accepted)</div>
     </div>
     <div class="metric-card">
-      <div class="m-label">Fine-Print IRR Traps Proven</div>
-      <div class="m-val amber">10 / 10 <span class="m-delta">100% SymPy exact NPV</span></div>
-      <div class="m-foot">Catches predatory 12% APR &rarr; 39.7% true EAR traps</div>
+      <div class="m-label">Loan Traps &amp; Prompt Injections</div>
+      <div class="m-val amber">14 / 14 <span class="m-delta">10/10 IRR + 4/4 Injection</span></div>
+      <div class="m-foot">SymPy NPV prover + Spatially-Isolated OCR 3.0 Shield</div>
     </div>
   </section>
 
   <nav class="tab-bar" role="tablist">
-    <button class="tab-btn active" data-tab="tab-xray">1 · 5-Pillar Document X-Ray &amp; Proof Inspector</button>
-    <button class="tab-btn" data-tab="tab-conformal">2 · Live Split-Conformal Risk Controller (N=128)</button>
+    <button class="tab-btn active" data-tab="tab-xray">1 · 6-Pillar Document X-Ray &amp; Proof Inspector</button>
+    <button class="tab-btn" data-tab="tab-conformal">2 · Live Split-Conformal Triage Controller (N=144)</button>
     <button class="tab-btn" data-tab="tab-labs">3 · Interactive 2D Parity Syndrome &amp; Fine-Print IRR Labs</button>
   </nav>
 
