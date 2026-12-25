@@ -1,0 +1,14 @@
+{
+  "backend": "replay",
+  "target_alpha": 0.035,
+  "calibrated_lambda": 0.28865,
+  "finite_sample_bound": 0.03077,
+  "vanilla_silent_error_rate": 0.53125,
+  "ganit_pramana_silent_error_rate": 0.01562,
+  "selective_accuracy": 0.97674,
+  "coverage": 0.67188,
+  "self_correction_gains": 18,
+  "aurc": 0.07958,
+  "ece": 0.17657,
+  "fine_print_traps_caught": "10/10"
+}
