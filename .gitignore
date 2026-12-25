@@ -7,5 +7,7 @@ __pycache__/
 *.m4a
 *.wav
 *.mp3
+*.mp4
+*youtube-thumbnail.jpg
 benchmark/_tmp_*
 paper/_preview_page_*.png

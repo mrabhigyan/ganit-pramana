@@ -1,6 +1,6 @@
 # GanitPramana: Self-Verifying Mathematical Document Compiler & Fine-Print Contradiction X-Ray for BharatGen Patram 1.5-7B
 
-**Author:** Abhigyan Singh (`@mrabhigyan` · `singhabhigyan007@gmail.com`) — Indratos® Research  
+**Author:** Abhigyan Kumar Singh (`@mrabhigyan` · `singhabhigyan007@gmail.com`) — Indratos® Research  
 **Track:** Track 3 — Zero Silent Errors (*Patram Innovision Hackathon by BharatGen, DST & IIT Bombay*)  
 **Model Backbone:** `bharatgenai/Patram1.5-7B` (`google/siglip2-so400m-patch14-384` + `allenai/Olmo-3-7B-Instruct`, Apache-2.0)
 

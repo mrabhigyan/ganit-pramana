@@ -12,7 +12,7 @@
 
 - **Live Interactive Visual X-Ray & Proof Studio:** [https://mrabhigyan.github.io/ganit-pramana/](https://mrabhigyan.github.io/ganit-pramana/)
 - **2-Page Technical Research Write-Up (PDF & Markdown):** [`paper/GanitPramana_Writeup.pdf`](paper/GanitPramana_Writeup.pdf) · [`paper/GanitPramana_Writeup.md`](paper/GanitPramana_Writeup.md)
-- **Author:** Abhigyan Singh ([@mrabhigyan](https://github.com/mrabhigyan) · `singhabhigyan007@gmail.com`) — Indratos® Research
+- **Author:** Abhigyan Kumar Singh ([@mrabhigyan](https://github.com/mrabhigyan) · `singhabhigyan007@gmail.com`) — Indratos® Research
 
 ---
 

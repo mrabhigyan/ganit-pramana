@@ -83,8 +83,8 @@ def build_pdf() -> None:
         )
         ax.text(
             0.058, 0.915,
-            "Abhigyan Singh (@mrabhigyan · singhabhigyan007@gmail.com)  |  Indratos® Research  |  github.com/mrabhigyan/ganit-pramana",
-            fontsize=7.35, color="#cbd5e1", va="top", transform=ax.transAxes,
+            "Abhigyan Kumar Singh (@mrabhigyan · singhabhigyan007@gmail.com)  |  Indratos® Research  |  github.com/mrabhigyan/ganit-pramana",
+            fontsize=7.15, color="#cbd5e1", va="top", transform=ax.transAxes,
         )
 
         # Left Column Page 1 (x = 0.048 .. 0.492)
