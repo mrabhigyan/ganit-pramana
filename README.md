@@ -9,9 +9,11 @@
 [![Backbone](https://img.shields.io/badge/Real_GPU_Traces-bharatgenai%2FPatram1.5--7B-0ea5e9)](https://huggingface.co/bharatgenai/Patram1.5-7B)
 [![Silent Error Rate](https://img.shields.io/badge/Silent_Error_Rate-36.11%25_%E2%86%92_0.00%25-10b981)](#reproducible-results-100-real-patram-15-7b-gpu-inference)
 [![Public Benchmarks](https://img.shields.io/badge/CORD--v2_%2B_FUNSD-18.75%25_%E2%86%92_0.00%25_SER-818cf8)](#public-benchmark-results-cord-v2-cc-by-40--funsd-scanned-forms)
+[![YouTube Demo](https://img.shields.io/badge/YouTube_Demo-2m_38s_Voiced_Walkthrough-ef4444)](https://youtu.be/x1ruCA8k7P4)
 
+- **Voiced Founder Walkthrough Video (`02:38`, `< 3 min`):** [https://youtu.be/x1ruCA8k7P4](https://youtu.be/x1ruCA8k7P4)
 - **Live Interactive Visual X-Ray & Conformal Proof Studio:** [https://mrabhigyan.github.io/ganit-pramana/](https://mrabhigyan.github.io/ganit-pramana/)
-- **Strict 2-Page Technical Research Write-Up (PDF & Markdown):** [`paper/GanitPramana_Writeup.pdf`](paper/GanitPramana_Writeup.pdf) · [`paper/GanitPramana_Writeup.md`](paper/GanitPramana_Writeup.md)
+- **Strict 2-Page NeurIPS/IEEE LaTeX Research Write-Up (PDF & TeX):** [`paper/GanitPramana_Writeup.pdf`](paper/GanitPramana_Writeup.pdf) · [`paper/GanitPramana_Writeup.tex`](paper/GanitPramana_Writeup.tex) · [`paper/GanitPramana_Writeup.md`](paper/GanitPramana_Writeup.md)
 - **Author:** Abhigyan Kumar Singh ([@mrabhigyan](https://github.com/mrabhigyan) · `singhabhigyan007@gmail.com`) — Indratos® Research
 
 ---
